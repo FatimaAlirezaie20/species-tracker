@@ -23,12 +23,39 @@ Without `ml/models/model.pt` the ML service runs in **mock mode** (random predic
 ## API
 | Method | Endpoint | Description |
 |---|---|---|
+| GET | /api/health | backend + database + ML status (503 if the database is down) |
 | POST | /api/auth/register | create user |
 | POST | /api/auth/login | get JWT |
-| POST | /api/predict | image -> top 3 species |
-| GET/POST | /api/sightings | list / create |
-| PUT/DELETE | /api/sightings/{id} | update / delete (own only) |
-| GET | /api/stats | statistics |
+| GET | /api/auth/me | current user |
+| POST | /api/predict | image -> top 3 species, plus `prediction_id` and `image_path` |
+| GET | /api/sightings | list with filters (see below); total count in `X-Total-Count` header |
+| POST | /api/sightings | create |
+| GET | /api/sightings/species | distinct species the user has saved (for a filter dropdown) |
+| GET | /api/sightings/{id} | one sighting |
+| PATCH | /api/sightings/{id} | edit form: change only `species`, `notes`, `latitude`+`longitude` |
+| PUT | /api/sightings/{id} | replace the whole sighting |
+| DELETE | /api/sightings/{id} | delete |
+| GET | /api/stats | totals, per species, per month, low-confidence count |
+
+Sightings are private: every sightings endpoint only sees the logged-in user's rows.
+
+**List filters** (`GET /api/sightings`, all optional): `species`, `q` (text in species/notes),
+`min_confidence`, `max_confidence`, `date_from`, `date_to` (`YYYY-MM-DD`, inclusive),
+`has_location` (`true`/`false`), `sort` (`newest`|`oldest`|`confidence`|`species`),
+`limit` (1-200, default 50), `offset`.
+
+**Errors** always come back as `{"detail": "readable message"}` (validation errors also include
+an `errors` list). Main codes: 401 not logged in, 404 not found / not yours, 409 username taken,
+413 image > 5 MB, 415 not an image, 422 invalid input, 503/504 ML service down or too slow.
+
+**Backend tests** (no Docker needed, uses SQLite and a fake ML service):
+```bash
+cd backend
+pip install -r requirements-dev.txt
+pytest
+```
+If you ran an older version before, reset the database once so new tables/columns are created:
+`docker compose down -v`.
 
 ML contract: `POST /predict` (image) returns `{"predictions":[{"species","confidence"}, ...]}`.
 Model file: `ml/models/model.pt` = MobileNetV2 `state_dict` (classifier[1] = Linear(1280, N)), plus `ml/models/labels.json` (list of class names).
