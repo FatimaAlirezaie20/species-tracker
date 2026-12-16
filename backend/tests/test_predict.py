@@ -14,6 +14,7 @@ def test_predict_returns_top3_and_saves_image(client, auth, fake_ml):
     assert [p["species"] for p in body["predictions"]] == ["dog", "cat", "horse"]
     assert body["image_path"].startswith("/api/uploads/") and body["image_path"].endswith(".png")
     assert body["prediction_id"] > 0
+    assert body["uncertain"] is False          # top score 0.82 >= 0.6
     assert os.path.exists(os.path.join(UPLOAD_DIR, body["image_path"].rsplit("/", 1)[1]))
     # the saved image is served back
     assert client.get(body["image_path"]).content == PNG
@@ -87,3 +88,12 @@ def test_image_path_must_be_an_upload(client, auth):
     r = client.post("/api/sightings", headers=auth,
                     json={"species": "dog", "confidence": 0.8, "image_path": "http://evil/x.png"})
     assert r.status_code == 422
+
+
+def test_low_confidence_is_marked_uncertain(client, auth, fake_ml):
+    fake_ml.result = {"mode": "real", "predictions": [
+        {"species": "dog", "confidence": 0.26}, {"species": "cat", "confidence": 0.18},
+        {"species": "butterfly", "confidence": 0.16}]}
+    body = upload(client, auth).json()
+    assert body["uncertain"] is True
+    assert body["predictions"][0]["species"] == "dog"

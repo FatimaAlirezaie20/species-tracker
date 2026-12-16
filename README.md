@@ -27,7 +27,7 @@ Without `ml/models/model.pt` the ML service runs in **mock mode** (random predic
 | POST | /api/auth/register | create user |
 | POST | /api/auth/login | get JWT |
 | GET | /api/auth/me | current user |
-| POST | /api/predict | image -> top 3 species, plus `prediction_id` and `image_path` |
+| POST | /api/predict | image -> top 3 species, plus `prediction_id`, `image_path` and `uncertain` (top score < 0.6) |
 | GET | /api/sightings | list with filters (see below); total count in `X-Total-Count` header |
 | POST | /api/sightings | create |
 | GET | /api/sightings/species | distinct species the user has saved (for a filter dropdown) |

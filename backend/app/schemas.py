@@ -34,6 +34,7 @@ class PredictionOut(BaseModel):
     prediction_id: int
     mode: str
     image_path: str
+    uncertain: bool      # True when the top confidence is below LOW_CONFIDENCE
     predictions: List[SpeciesScore]
 
 

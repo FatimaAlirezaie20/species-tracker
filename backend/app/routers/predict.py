@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from .. import ml_client
-from ..config import ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES, UPLOAD_DIR
+from ..config import ALLOWED_IMAGE_TYPES, LOW_CONFIDENCE, MAX_UPLOAD_BYTES, UPLOAD_DIR
 from ..database import get_db
 from ..models import Prediction, User
 from ..schemas import PredictionOut
@@ -44,5 +44,8 @@ async def predict(file: UploadFile = File(...), db: Session = Depends(get_db),
     db.add(row)
     db.commit()
     db.refresh(row)
+    # The model always picks one of its classes, even for a photo with no animal,
+    # so a low top score is reported as "uncertain" for the frontend to warn about.
     return PredictionOut(prediction_id=row.id, mode=result["mode"], image_path=image_path,
+                         uncertain=top["confidence"] < LOW_CONFIDENCE,
                          predictions=result["predictions"])
