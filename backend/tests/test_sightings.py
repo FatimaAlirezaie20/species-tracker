@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import date, datetime, timedelta
 
 from app.database import SessionLocal
@@ -127,3 +129,30 @@ def test_species_list(client, auth):
     add_sighting(client, auth, species="cat")
     add_sighting(client, auth, species="dog")
     assert client.get("/api/sightings/species", headers=auth).json() == ["cat", "dog"]
+
+
+def test_export_csv(client, auth, other_auth):
+    add_sighting(client, auth, species="dog", confidence=0.9, latitude=1.5, longitude=2.5, notes="good, boy")
+    add_sighting(client, auth, species="cat", confidence=0.4, notes="=HYPERLINK(\"x\")")
+    add_sighting(client, other_auth, species="cow")             # must not be exported
+
+    r = client.get("/api/sightings/export.csv", headers=auth)
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    rows = list(csv.reader(io.StringIO(r.text)))
+    assert rows[0][:3] == ["id", "species", "confidence"]
+    assert sorted(row[1] for row in rows[1:]) == ["cat", "dog"]
+    dog = next(row for row in rows if row[1] == "dog")
+    assert dog[3:6] == ["1.5", "2.5", "good, boy"]                # comma kept inside one cell
+    cat = next(row for row in rows if row[1] == "cat")
+    assert cat[5].startswith("'=")                                # formula neutralised
+
+
+def test_export_csv_uses_filters(client, auth):
+    add_sighting(client, auth, species="dog")
+    add_sighting(client, auth, species="cat")
+    r = client.get("/api/sightings/export.csv", headers=auth, params={"species": "cat"})
+    rows = list(csv.reader(io.StringIO(r.text)))
+    assert [row[1] for row in rows[1:]] == ["cat"]
+    assert client.get("/api/sightings/export.csv").status_code == 401

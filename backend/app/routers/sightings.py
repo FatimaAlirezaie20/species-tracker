@@ -1,8 +1,11 @@
+import csv
+import io
 from datetime import date, datetime, time, timedelta
 from enum import Enum
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -58,9 +61,7 @@ def check_image_and_prediction(data: dict, db: Session, user: User) -> dict:
     return data
 
 
-@router.get("", response_model=List[SightingOut])
-def list_sightings(
-    response: Response,
+def sighting_filters(
     species: Optional[str] = Query(None, max_length=100, description="Exact species, case-insensitive"),
     q: Optional[str] = Query(None, max_length=100, description="Text search in species and notes"),
     min_confidence: Optional[float] = Query(None, ge=0, le=1),
@@ -69,13 +70,11 @@ def list_sightings(
     date_to: Optional[date] = Query(None, description="YYYY-MM-DD, inclusive"),
     has_location: Optional[bool] = None,
     sort: SortBy = SortBy.newest,
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """The user's sightings with optional filters. The total number of matches
-    (before limit/offset) is returned in the X-Total-Count header."""
+    """Shared by the list and the CSV export: builds the filtered, sorted query
+    of the logged-in user's sightings from the query-string parameters."""
     if min_confidence is not None and max_confidence is not None and min_confidence > max_confidence:
         raise HTTPException(422, "min_confidence must not be greater than max_confidence")
     if date_from and date_to and date_from > date_to:
@@ -99,9 +98,47 @@ def list_sightings(
         query = query.filter(Sighting.latitude.is_not(None))
     elif has_location is False:
         query = query.filter(Sighting.latitude.is_(None))
+    return query.order_by(*SORTS[sort])
 
-    response.headers["X-Total-Count"] = str(query.count())
-    return query.order_by(*SORTS[sort]).offset(offset).limit(limit).all()
+
+@router.get("", response_model=List[SightingOut])
+def list_sightings(
+    response: Response,
+    query=Depends(sighting_filters),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    """The user's sightings with optional filters. The total number of matches
+    (before limit/offset) is returned in the X-Total-Count header."""
+    response.headers["X-Total-Count"] = str(query.order_by(None).count())
+    return query.offset(offset).limit(limit).all()
+
+
+CSV_COLUMNS = ["id", "species", "confidence", "latitude", "longitude", "notes", "image_path", "created_at"]
+
+
+def _csv_cell(value):
+    """Stop spreadsheet apps from running a note like '=HYPERLINK(...)' as a formula."""
+    if value is None:
+        return ""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+@router.get("/export.csv", response_class=StreamingResponse)
+def export_csv(query=Depends(sighting_filters)):
+    """Download the (filtered) sightings as a CSV file, e.g. to open in Excel."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(CSV_COLUMNS)
+    for s in query.all():
+        writer.writerow([_csv_cell(v) for v in (
+            s.id, s.species, round(s.confidence, 4), s.latitude, s.longitude,
+            s.notes, s.image_path, s.created_at.isoformat(timespec="seconds"))])
+    filename = f"sightings-{date.today().isoformat()}.csv"
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @router.get("/species", response_model=List[str])

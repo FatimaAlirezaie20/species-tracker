@@ -32,6 +32,7 @@ Without `ml/models/model.pt` the ML service runs in **mock mode** (random predic
 | GET | /api/predictions/{id} | one past prediction with its top 3 |
 | GET | /api/sightings | list with filters (see below); total count in `X-Total-Count` header |
 | POST | /api/sightings | create |
+| GET | /api/sightings/export.csv | download sightings as CSV (same filters as the list) |
 | GET | /api/sightings/species | distinct species the user has saved (for a filter dropdown) |
 | GET | /api/sightings/{id} | one sighting |
 | PATCH | /api/sightings/{id} | edit form: change only `species`, `notes`, `latitude`+`longitude` |
