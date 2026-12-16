@@ -45,7 +45,7 @@ Sightings are private: every sightings endpoint only sees the logged-in user's r
 **List filters** (`GET /api/sightings`, all optional): `species`, `q` (text in species/notes),
 `min_confidence`, `max_confidence`, `date_from`, `date_to` (`YYYY-MM-DD`, inclusive),
 `has_location` (`true`/`false`), `sort` (`newest`|`oldest`|`confidence`|`species`),
-`limit` (1-200, default 50), `offset`.
+`limit` (1-1000; leave out to get all), `offset`.
 
 **Errors** always come back as `{"detail": "readable message"}` (validation errors also include
 an `errors` list). Main codes: 401 not logged in, 404 not found / not yours, 409 username taken,

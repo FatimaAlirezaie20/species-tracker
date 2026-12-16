@@ -156,3 +156,12 @@ def test_export_csv_uses_filters(client, auth):
     rows = list(csv.reader(io.StringIO(r.text)))
     assert [row[1] for row in rows[1:]] == ["cat"]
     assert client.get("/api/sightings/export.csv").status_code == 401
+
+
+def test_list_returns_everything_without_limit(client, auth):
+    # The frontend calls GET /api/sightings with no parameters and expects all rows.
+    for i in range(60):
+        add_sighting(client, auth, notes=str(i))
+    r = client.get("/api/sightings", headers=auth)
+    assert len(r.json()) == 60
+    assert r.headers["X-Total-Count"] == "60"

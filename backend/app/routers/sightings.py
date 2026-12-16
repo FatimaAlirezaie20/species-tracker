@@ -105,13 +105,16 @@ def sighting_filters(
 def list_sightings(
     response: Response,
     query=Depends(sighting_filters),
-    limit: int = Query(50, ge=1, le=200),
+    limit: Optional[int] = Query(None, ge=1, le=1000, description="Leave out to get all sightings"),
     offset: int = Query(0, ge=0),
 ):
     """The user's sightings with optional filters. The total number of matches
-    (before limit/offset) is returned in the X-Total-Count header."""
+    (before limit/offset) is returned in the X-Total-Count header.
+    Without limit every sighting is returned, because the frontend loads the
+    whole list once and filters it in the browser."""
     response.headers["X-Total-Count"] = str(query.order_by(None).count())
-    return query.offset(offset).limit(limit).all()
+    query = query.offset(offset)
+    return query.limit(limit).all() if limit else query.all()
 
 
 CSV_COLUMNS = ["id", "species", "confidence", "latitude", "longitude", "notes", "image_path", "created_at"]
