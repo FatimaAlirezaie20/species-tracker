@@ -42,3 +42,5 @@ Model file: `ml/models/model.pt` = MobileNetV2 `state_dict` (classifier[1] = Lin
 | 4 | DevOps | feature/devops |
 
 Work on your own branch, open a Pull Request, and get a review before merging into `main`.
+
+Full deployment guide: see DEPLOYMENT.md
