@@ -38,6 +38,18 @@ class PredictionOut(BaseModel):
     predictions: List[SpeciesScore]
 
 
+class PredictionHistoryOut(BaseModel):
+    """One past /api/predict call, read back from the predictions table."""
+    id: int
+    mode: str
+    image_path: str
+    top_species: str
+    top_confidence: float
+    predictions: List[SpeciesScore]
+    saved: bool          # True when a sighting was saved from this prediction
+    created_at: datetime
+
+
 # ---------- sightings ----------
 def _clean_species(v):
     if v is None:

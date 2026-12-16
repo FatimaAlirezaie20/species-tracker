@@ -97,3 +97,31 @@ def test_low_confidence_is_marked_uncertain(client, auth, fake_ml):
     body = upload(client, auth).json()
     assert body["uncertain"] is True
     assert body["predictions"][0]["species"] == "dog"
+
+
+def test_prediction_history(client, auth, other_auth, fake_ml):
+    first = upload(client, auth).json()
+    second = upload(client, auth).json()
+    upload(client, other_auth)                          # another user's prediction
+    add_sighting(client, auth, prediction_id=first["prediction_id"])
+
+    r = client.get("/api/predictions", headers=auth)
+    assert r.status_code == 200
+    assert r.headers["X-Total-Count"] == "2"
+    items = r.json()
+    assert [p["id"] for p in items] == [second["prediction_id"], first["prediction_id"]]
+    assert items[0]["saved"] is False and items[1]["saved"] is True
+    assert items[0]["top_species"] == "dog" and len(items[0]["predictions"]) == 3
+
+    unsaved = client.get("/api/predictions", headers=auth, params={"saved": "false"}).json()
+    assert [p["id"] for p in unsaved] == [second["prediction_id"]]
+    only_saved = client.get("/api/predictions", headers=auth, params={"saved": "true"}).json()
+    assert [p["id"] for p in only_saved] == [first["prediction_id"]]
+
+
+def test_get_one_prediction(client, auth, other_auth, fake_ml):
+    pid = upload(client, auth).json()["prediction_id"]
+    r = client.get(f"/api/predictions/{pid}", headers=auth)
+    assert r.status_code == 200 and r.json()["image_path"].startswith("/api/uploads/")
+    assert client.get(f"/api/predictions/{pid}", headers=other_auth).status_code == 404
+    assert client.get("/api/predictions/9999", headers=auth).status_code == 404

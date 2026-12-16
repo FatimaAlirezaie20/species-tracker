@@ -1,14 +1,16 @@
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from typing import List
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from .. import ml_client
 from ..config import ALLOWED_IMAGE_TYPES, LOW_CONFIDENCE, MAX_UPLOAD_BYTES, UPLOAD_DIR
 from ..database import get_db
-from ..models import Prediction, User
-from ..schemas import PredictionOut
+from ..models import Prediction, Sighting, User
+from ..schemas import PredictionHistoryOut, PredictionOut
 from ..security import get_current_user
 
 router = APIRouter(prefix="/api", tags=["predict"])
@@ -49,3 +51,41 @@ async def predict(file: UploadFile = File(...), db: Session = Depends(get_db),
     return PredictionOut(prediction_id=row.id, mode=result["mode"], image_path=image_path,
                          uncertain=top["confidence"] < LOW_CONFIDENCE,
                          predictions=result["predictions"])
+
+
+def _history_item(p: Prediction, saved: bool) -> PredictionHistoryOut:
+    return PredictionHistoryOut(id=p.id, mode=p.model_mode, image_path=p.image_path,
+                                top_species=p.top_species, top_confidence=p.top_confidence,
+                                predictions=p.results, saved=saved, created_at=p.created_at)
+
+
+def _saved_ids(db: Session, prediction_ids) -> set:
+    if not prediction_ids:
+        return set()
+    rows = (db.query(Sighting.prediction_id)
+            .filter(Sighting.prediction_id.in_(prediction_ids)).distinct().all())
+    return {r[0] for r in rows}
+
+
+@router.get("/predictions", response_model=List[PredictionHistoryOut])
+def prediction_history(response: Response,
+                       saved: bool | None = Query(None, description="true = saved as a sighting, false = not saved"),
+                       limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The user's past predictions, newest first. Total in the X-Total-Count header."""
+    query = db.query(Prediction).filter(Prediction.user_id == user.id)
+    if saved is not None:
+        linked = db.query(Sighting.prediction_id).filter(Sighting.prediction_id.is_not(None))
+        query = query.filter(Prediction.id.in_(linked) if saved else Prediction.id.not_in(linked))
+    response.headers["X-Total-Count"] = str(query.count())
+    rows = query.order_by(Prediction.created_at.desc(), Prediction.id.desc()).offset(offset).limit(limit).all()
+    done = _saved_ids(db, [p.id for p in rows])
+    return [_history_item(p, p.id in done) for p in rows]
+
+
+@router.get("/predictions/{pid}", response_model=PredictionHistoryOut)
+def get_prediction(pid: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    p = db.get(Prediction, pid)
+    if not p or p.user_id != user.id:
+        raise HTTPException(404, "Prediction not found")
+    return _history_item(p, pid in _saved_ids(db, [pid]))
