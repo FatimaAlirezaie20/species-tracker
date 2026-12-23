@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Species Tracker</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+<link href="vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+<link href="vendor/leaflet/leaflet.css" rel="stylesheet">
 <style>
 :root{--g:#00966c;--b:#00a8e8;--grad:linear-gradient(90deg,#00966c,#00a8e8);--ink:#1f2d2a;--mute:#6b7a76}
 *{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -124,6 +124,7 @@ img.thumb{padding:0}
 
 @media(max-width:900px){.auth-wrap{flex-direction:column;margin-top:30px}.auth-left{flex:none;padding:36px 24px}.cols{grid-template-columns:1fr}}
 </style>
+<link href="demo.css" rel="stylesheet">
 </head>
 <body class="auth-mode">
 
@@ -182,7 +183,6 @@ img.thumb{padding:0}
       <h3 id="heroName">Hello, explorer</h3>
       <p>Identify an animal, pin it on the map, and build your field log.</p>
     </div>
-    <div><span class="pill">10 species</span><span class="pill">MobileNetV2</span><span class="pill">96.6% test accuracy</span></div>
   </div>
 
   <div class="cols">
@@ -190,24 +190,24 @@ img.thumb{padding:0}
     <div>
       <section class="card-x">
         <div class="card-h"><span class="no n1">1</span><div><h5>Identify an animal</h5><small>Upload a photo and let the model take a look</small></div></div>
-        <div id="dropzone">
+        <div id="dropzone" role="button" tabindex="0" aria-label="Choose an animal photo">
           <div class="cam"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
           <div class="dz-title">Drop a photo here or click to browse</div>
           <div class="dz-sub">JPG / PNG · large photos are resized automatically</div>
         </div>
         <input id="fileInput" type="file" accept="image/*" hidden>
-        <img id="preview" class="d-none" alt="Selected photo">
         <div class="d-flex align-items-center gap-2 mt-3">
           <button id="predictBtn" class="btn-id">Identify</button>
           <button id="resetBtn" class="btn-ghost d-none">Reset</button>
           <div id="spinner" class="d-none"></div>
         </div>
-        <div id="results"></div>
+        <img id="preview" class="d-none" alt="Selected photo">
+        <div id="results" aria-live="polite"></div>
       </section>
 
       <section id="saveCard" class="card-x d-none">
-        <div class="card-h"><span class="no n2">2</span><div><h5>Save as sighting</h5><small>Add a location and a note to build your log</small></div></div>
-        <div class="row g-3">
+        <div class="card-h"><span class="no n2">2</span><div><h5 id="mapHeading">Save as sighting</h5><small>Add a location and a note to build your log</small></div></div>
+        <div id="predictionFields" class="row g-3">
           <div class="col-md-6">
             <label class="fld" for="speciesCorrect">Species</label>
             <input id="speciesCorrect" class="form-control">
@@ -221,21 +221,36 @@ img.thumb{padding:0}
           </div>
         </div>
         <div class="mt-3">
-          <label class="fld">Location</label>
-          <div class="hint mb-2" style="margin-top:0">Click the map, use your GPS, or type the coordinates yourself. Leave it empty to save without a location.</div>
-          <div class="loc-bar">
-            <button id="locateBtn" type="button" class="btn-sm-o g">Use my location</button>
-            <button id="clearPinBtn" type="button" class="btn-sm-o">Clear pin</button>
-            <span id="pinInfo">No location selected</span>
+          <div id="locationControls">
+            <form id="placeForm" class="mb-2">
+              <label class="fld" for="placeQuery">Find a place</label>
+              <div class="input-group">
+                <input id="placeQuery" class="form-control" placeholder="Try Kabul" minlength="2" maxlength="120" required>
+                <button id="placeSearchBtn" class="btn btn-outline-success" type="submit">Search</button>
+              </div>
+              <div id="placeChoices" class="place-choices"></div>
+            </form>
+            <div id="placeStatus" class="hint mb-2" role="status"></div>
+            <div class="hint mb-2">Search for a place or click the map to set a pin.</div>
+            <div class="loc-bar">
+              <button id="locateBtn" type="button" class="btn-sm-o g">Use my location</button>
+              <button id="clearPinBtn" type="button" class="btn-sm-o">Clear pin</button>
+              <span id="pinInfo">No location selected</span>
+            </div>
           </div>
           <div id="map"></div>
           <div id="mapNote" class="alert alert-warning py-2 small d-none"></div>
-          <div class="row g-3">
-            <div class="col-6"><label class="fld" for="latInput">Latitude</label><input id="latInput" class="form-control" inputmode="decimal"></div>
-            <div class="col-6"><label class="fld" for="lngInput">Longitude</label><input id="lngInput" class="form-control" inputmode="decimal"></div>
+          <div id="placeFields">
+            <label class="fld" for="placeName">Place name</label>
+            <input id="placeName" class="form-control mb-2" maxlength="255" placeholder="Address or local name" disabled>
+            <div class="row g-3">
+              <div class="col-6"><label class="fld" for="latInput">Latitude</label><input id="latInput" class="form-control" inputmode="decimal"></div>
+              <div class="col-6"><label class="fld" for="lngInput">Longitude</label><input id="lngInput" class="form-control" inputmode="decimal"></div>
+            </div>
+            <p class="hint mb-0">Place lookup by <a href="https://github.com/komoot/photon">Photon</a> using <a href="https://www.openstreetmap.org/copyright">OpenStreetMap data</a>.</p>
           </div>
         </div>
-        <div class="mt-3">
+        <div id="notesField" class="mt-3">
           <label class="fld" for="notes">Notes</label>
           <textarea id="notes" class="form-control" rows="2" placeholder="e.g. near the lake at sunrise"></textarea>
         </div>
@@ -253,15 +268,25 @@ img.thumb{padding:0}
     <!-- right column -->
     <div>
       <section class="card-x">
+        <h5 class="h6 mb-1">Try a sample photo</h5>
+        <p class="small text-muted mb-2">Choose a photo, then select Identify.</p>
+        <div id="samplePhotos" class="sample-grid"></div>
+      </section>
+
+      <section class="card-x">
         <div class="card-h"><span class="no n3">3</span><div><h5>Statistics</h5><small>A quick look at your field log</small></div></div>
         <div id="statTiles" class="row g-2 mb-3"></div>
         <div id="stats"></div>
+        <details id="speciesColorKey">
+          <summary>Species color key</summary>
+          <ul id="speciesColors"></ul>
+        </details>
       </section>
 
       <section class="card-x">
         <div class="card-h"><span class="no n4">4</span><div><h5>My sightings</h5><small>Search, filter and export your records</small></div><span id="listCount" class="count-badge">0</span></div>
         <div class="filters">
-          <input id="searchInput" class="form-control mb-2" placeholder="Search species or notes…">
+          <input id="searchInput" class="form-control mb-2" placeholder="Search species, places or notes…">
           <div class="row g-2 mb-2">
             <div class="col-6"><select id="speciesFilter" class="form-select"><option value="">All species</option></select></div>
             <div class="col-6"><select id="sortSelect" class="form-select"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="conf">Highest confidence</option></select></div>
@@ -279,7 +304,7 @@ img.thumb{padding:0}
 
 <div id="toastBox"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/leaflet/app.js"></script>
 </body>
 </html>
