@@ -1,0 +1,129 @@
+body {
+  background: #eaf0eb;
+}
+body.auth-mode,
+body.app-mode {
+  background: linear-gradient(#10282045, #10282075), url("demo-photos/horse-running.jpg") center / cover fixed;
+}
+.hero {
+  min-height: clamp(154px, 20vw, 240px);
+  padding: clamp(24px, 5vw, 56px);
+  background: linear-gradient(95deg, #10241fed 0%, #10241f80 47%, #10241f16 100%),
+              url("demo-photos/horse-running.jpg") center 38% / cover;
+}
+.hero h3 { font-size: clamp(27px, 5vw, 49px); letter-spacing: -.04em; }
+.hero p { font-size: clamp(13px, 2vw, 16px); max-width: 25em; margin-top: 10px; }
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+.sample-grid button {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  padding: 0;
+  background: #123c32;
+  color: white;
+  text-align: left;
+}
+.sample-grid img { width: 100%; aspect-ratio: 1.35; object-fit: cover; display: block; }
+.sample-grid span {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #000e);
+  padding: 15px 6px 4px;
+  font-size: 11px;
+}
+.species-card {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) 2fr;
+  gap: 13px;
+  margin: 15px 0 0;
+  padding: 12px;
+  background: #f4f8f6;
+  border: 1px solid #dce9e3;
+  border-radius: 14px;
+}
+.species-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; }
+.species-card dl { margin: 0; font-size: 12px; }
+.species-card dd { margin-bottom: 5px; }
+.species-card dd:last-child { margin-bottom: 0; }
+.place-choices { display: grid; gap: 4px; margin-top: 5px; }
+.place-choices button { text-align: left; white-space: normal; }
+.loc-bar { flex-wrap: wrap; }
+.map-pin {
+  width: 23px;
+  height: 23px;
+  background: var(--species-color);
+  border: 2px solid white;
+  border-radius: 50% 50% 50% 4px;
+  box-shadow: 0 2px 6px #0007;
+  transform: rotate(-45deg);
+}
+.sample-grid button:last-child { grid-column: 1 / -1; }
+.sample-grid button:last-child img { aspect-ratio: 4.3; object-position: center 52%; }
+
+#results,
+#placeForm {
+  scroll-margin-top: 20px;
+}
+#preview {
+  max-height: 190px;
+  width: auto;
+  object-fit: contain;
+}
+#dropzone.has-photo {
+  min-height: 72px;
+  gap: 4px;
+  padding: 12px;
+}
+#dropzone.has-photo .cam {
+  display: none;
+}
+.prediction-location-link {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 8px 13px;
+  color: #fff;
+  background: #146448;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.prediction-location-link:hover {
+  color: #fff;
+  background: #0d5139;
+}
+#speciesColorKey {
+  font-size: 13px;
+  margin-top: 12px;
+}
+#speciesColorKey summary {
+  color: #176042;
+  cursor: pointer;
+  font-weight: 600;
+}
+#speciesColors {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#speciesColors li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: capitalize;
+}
+.species-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--species-color);
+}
