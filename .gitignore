@@ -9,3 +9,5 @@ data/
 *.zip
 .ipynb_checkpoints/
 .DS_Store
+*.db
+.pytest_cache/
