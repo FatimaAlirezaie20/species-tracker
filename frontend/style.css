@@ -1,0 +1,14 @@
+body { background: #f4f7f5; }
+#map, #viewMap { height: 300px; border-radius: 8px; }
+#viewMap { height: 480px; }
+.thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+.nav-pills .nav-link { color: #198754; }
+.nav-pills .nav-link.active { background: #198754; color: #fff; }
+.card { border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+.stat-box { text-align: center; padding: 1rem; }
+.stat-box b { font-size: 1.8rem; display: block; }
+@media (max-width: 576px) {
+  .nav-pills { flex-wrap: nowrap; overflow-x: auto; }
+  .nav-pills .nav-link { white-space: nowrap; }
+  #viewMap { height: 340px; }
+}
