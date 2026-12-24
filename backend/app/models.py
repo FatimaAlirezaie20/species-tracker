@@ -52,6 +52,7 @@ class Sighting(Base):
     image_path = Column(String(255))
     latitude = Column(Float)
     longitude = Column(Float)
+    place_name = Column(String(255))
     notes = Column(Text, default="", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

@@ -63,7 +63,7 @@ def check_image_and_prediction(data: dict, db: Session, user: User) -> dict:
 
 def sighting_filters(
     species: Optional[str] = Query(None, max_length=100, description="Exact species, case-insensitive"),
-    q: Optional[str] = Query(None, max_length=100, description="Text search in species and notes"),
+    q: Optional[str] = Query(None, max_length=100, description="Text search in species, place and notes"),
     min_confidence: Optional[float] = Query(None, ge=0, le=1),
     max_confidence: Optional[float] = Query(None, ge=0, le=1),
     date_from: Optional[date] = Query(None, description="YYYY-MM-DD, inclusive"),
@@ -85,6 +85,7 @@ def sighting_filters(
         query = query.filter(Sighting.species == species.strip().lower())
     if q:
         query = query.filter(or_(Sighting.species.icontains(q, autoescape=True),
+                                 Sighting.place_name.icontains(q, autoescape=True),
                                  Sighting.notes.icontains(q, autoescape=True)))
     if min_confidence is not None:
         query = query.filter(Sighting.confidence >= min_confidence)
@@ -117,7 +118,7 @@ def list_sightings(
     return query.limit(limit).all() if limit else query.all()
 
 
-CSV_COLUMNS = ["id", "species", "confidence", "latitude", "longitude", "notes", "image_path", "created_at"]
+CSV_COLUMNS = ["id", "species", "confidence", "latitude", "longitude", "notes", "image_path", "created_at", "place_name"]
 
 
 def _csv_cell(value):
@@ -138,7 +139,7 @@ def export_csv(query=Depends(sighting_filters)):
     for s in query.all():
         writer.writerow([_csv_cell(v) for v in (
             s.id, s.species, round(s.confidence, 4), s.latitude, s.longitude,
-            s.notes, s.image_path, s.created_at.isoformat(timespec="seconds"))])
+            s.notes, s.image_path, s.created_at.isoformat(timespec="seconds"), s.place_name)])
     filename = f"sightings-{date.today().isoformat()}.csv"
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{filename}"'})
@@ -186,7 +187,12 @@ def edit_sighting(sid: int, s: SightingUpdate, db: Session = Depends(get_db),
                   user: User = Depends(get_current_user)):
     """Partial update for the edit form: species, notes and location only."""
     obj = own_sighting(sid, db, user)
-    for k, v in s.model_dump(exclude_unset=True).items():
+    data = s.model_dump(exclude_unset=True)
+    if "latitude" in data and (data["latitude"], data["longitude"]) != (obj.latitude, obj.longitude):
+        data.setdefault("place_name", None)
+    if data.get("place_name") and data.get("latitude", obj.latitude) is None:
+        raise HTTPException(422, "Place name requires a location")
+    for k, v in data.items():
         setattr(obj, k, v)
     db.commit()
     db.refresh(obj)

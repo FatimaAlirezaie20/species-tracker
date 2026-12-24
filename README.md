@@ -63,9 +63,7 @@ occasional use. Set `PHOTON_URL` in `.env` to use your own Photon server.
 | POST | /api/auth/register | create user |
 | POST | /api/auth/login | get JWT |
 | GET | /api/auth/me | current user |
-| POST | /api/predict | image -> top 3 species, plus `prediction_id`, `image_path` and `uncertain` (top score < 0.6) |
-| GET | /api/places/search | find places by name |
-| GET | /api/places/reverse | find the nearest address to coordinates |
+| POST | /api/predict | image -> top 3 species, plus `prediction_id`, `image_path`, `uncertain` (top score < 0.6) and `species_info` (habitat, diet, fact; null for unknown species) |
 | GET | /api/predictions | your past predictions, newest first (`saved=true/false`, `limit`, `offset`) |
 | GET | /api/predictions/{id} | one past prediction with its top 3 |
 | GET | /api/sightings | list with filters (see below); total count in `X-Total-Count` header |
@@ -73,9 +71,11 @@ occasional use. Set `PHOTON_URL` in `.env` to use your own Photon server.
 | GET | /api/sightings/export.csv | download sightings as CSV (same filters as the list) |
 | GET | /api/sightings/species | distinct species the user has saved (for a filter dropdown) |
 | GET | /api/sightings/{id} | one sighting |
-| PATCH | /api/sightings/{id} | edit form: change only `species`, `notes`, `latitude`+`longitude` |
+| PATCH | /api/sightings/{id} | edit form: change only `species`, `notes`, `latitude`+`longitude`, `place_name` |
 | PUT | /api/sightings/{id} | replace the whole sighting |
 | DELETE | /api/sightings/{id} | delete |
+| GET | /api/places/search | find places by name (`q`) |
+| GET | /api/places/reverse | nearest address for a pin (`lat`, `lon`) |
 | GET | /api/stats | totals, per species, per month, low-confidence count |
 
 Sightings are private: every sightings endpoint only sees the logged-in user's rows.
@@ -95,7 +95,17 @@ cd backend
 pip install -r requirements-dev.txt
 pytest
 ```
-The backend adds the optional place-name column at startup and preserves existing sightings.
+**Demo data** (optional): creates the user `demo` with 4 sightings; running it twice adds nothing.
+Photos are optional too: put `dog.jpg`, `elephant.jpg`, `horse.jpg`, `butterfly.jpg` in `frontend/demo-photos`.
+```bash
+docker compose cp backend/scripts backend:/app/scripts
+docker compose cp frontend/demo-photos backend:/tmp/demo-photos   # skip if you have no photos
+docker compose exec -e DEMO_PASSWORD=choose-a-password backend python -m scripts.seed_demo /tmp/demo-photos
+```
+Place search sends the search text or pin coordinates to the public Photon service (photon.komoot.io).
+
+If you ran an older version before, reset the database once so new tables/columns are created:
+`docker compose down -v`.
 
 ML contract: `POST /predict` (image) returns `{"predictions":[{"species","confidence"}, ...]}`.
 Model file: `ml/models/model.pt` = MobileNetV2 `state_dict` (classifier[1] = Linear(1280, N)), plus `ml/models/labels.json` (list of class names).

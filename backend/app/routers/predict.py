@@ -12,6 +12,7 @@ from ..database import get_db
 from ..models import Prediction, Sighting, User
 from ..schemas import PredictionHistoryOut, PredictionOut
 from ..security import get_current_user
+from ..species_info import get_species_info
 
 router = APIRouter(prefix="/api", tags=["predict"])
 
@@ -49,6 +50,7 @@ async def predict(file: UploadFile = File(...), db: Session = Depends(get_db),
     # The model always picks one of its classes, even for a photo with no animal,
     # so a low top score is reported as "uncertain" for the frontend to warn about.
     return PredictionOut(prediction_id=row.id, mode=result["mode"], image_path=image_path,
+                         species_info=get_species_info(top["species"]),
                          uncertain=top["confidence"] < LOW_CONFIDENCE,
                          predictions=result["predictions"])
 

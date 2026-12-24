@@ -30,10 +30,17 @@ class SpeciesScore(BaseModel):
     confidence: float = Field(ge=0, le=1)
 
 
+class SpeciesInfo(BaseModel):
+    habitat: str
+    diet: str
+    fact: str
+
+
 class PredictionOut(BaseModel):
     prediction_id: int
     mode: str
     image_path: str
+    species_info: SpeciesInfo | None = None
     uncertain: bool      # True when the top confidence is below LOW_CONFIDENCE
     predictions: List[SpeciesScore]
 
@@ -72,7 +79,13 @@ class SightingCreate(BaseModel):
     prediction_id: Optional[int] = None
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    place_name: Optional[str] = Field(default=None, max_length=255)
     notes: str = Field(default="", max_length=1000)
+
+    @field_validator("place_name")
+    @classmethod
+    def clean_place(cls, value):
+        return (value or "").strip() or None
 
     _species = field_validator("species")(_clean_species)
 
@@ -86,6 +99,8 @@ class SightingCreate(BaseModel):
     @model_validator(mode="after")
     def location_pair(self):
         _check_location(self.latitude, self.longitude)
+        if self.place_name and self.latitude is None:
+            raise ValueError("Place name requires a location")
         return self
 
 
@@ -95,7 +110,13 @@ class SightingUpdate(BaseModel):
     species: Optional[str] = Field(default=None, min_length=1, max_length=100)
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    place_name: Optional[str] = Field(default=None, max_length=255)
     notes: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("place_name")
+    @classmethod
+    def clean_place(cls, value):
+        return (value or "").strip() or None
 
     _species = field_validator("species")(_clean_species)
 
@@ -121,6 +142,7 @@ class SightingOut(BaseModel):
     prediction_id: Optional[int]
     latitude: Optional[float]
     longitude: Optional[float]
+    place_name: Optional[str]
     notes: str
     created_at: datetime
     updated_at: datetime
