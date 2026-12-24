@@ -4,20 +4,56 @@ Upload an animal photo, an ML model (MobileNetV2, Animals-10) identifies the spe
 
 **Stack:** HTML/Bootstrap/Leaflet frontend, FastAPI backend, PostgreSQL, PyTorch ML service, Docker Compose.
 
-## Run
+## Run on Windows
+
+Extract this ZIP into a new folder and open the folder containing
+`docker-compose.yml` in VS Code. Start Docker Desktop, then use PowerShell:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d --build --wait
+docker compose exec backend python -m scripts.seed_demo
+```
+
+Choose a demo password when asked. Open http://localhost:8180 and sign in
+as `demo`. This package uses a separate Docker project and database.
+
+## Run on Linux or macOS
 ```bash
 cp .env.example .env      # Windows: copy .env.example .env
 docker compose up --build
 ```
-Open http://localhost:8080 (API docs: http://localhost:8000/docs).
+Open http://localhost:8180 (API docs: http://localhost:8181/docs).
 Without `ml/models/model.pt` the ML service runs in **mock mode** (random predictions).
+
+## Classroom demo
+
+1. Start the app using the Run commands above.
+2. Open a second terminal in the project folder and run:
+   ```bash
+   docker compose exec backend python -m scripts.seed_demo
+   ```
+3. Choose a password when prompted. Open http://localhost:8180 and log in as
+   `demo` with that password. The account starts with four sample sightings.
+   Run the command again with the same password to restore any deleted samples.
+   The records are illustrative and use example locations and confidence scores.
+4. Choose a sample photo and click **Identify**. Check its species card, then
+   search for **Kabul** and choose a result. To try automatic address lookup,
+   click another point on the map. Click **Save sighting** and check the place
+   in **My sightings**, on the map, or in the CSV.
+
+The map tiles and general place and address lookup use internet services. Five
+demo cities are included for offline search. Nearby clicks can fall back to a
+city name when the service is unavailable. The place name is editable. Live searches
+use the [Photon demo server](https://github.com/komoot/photon#demo-server) for
+occasional use. Set `PHOTON_URL` in `.env` to use your own Photon server.
 
 ## Services
 | Service | Port | Folder |
 |---|---|---|
-| frontend (nginx) | 8080 | frontend/ |
-| backend (FastAPI) | 8000 | backend/ |
-| ml (FastAPI + PyTorch) | 8001 | ml/ |
+| frontend (nginx) | 8180 (local) | frontend/ |
+| backend (FastAPI) | 8181 (local) | backend/ |
+| ml (FastAPI + PyTorch) | 8001 (internal) | ml/ |
 | db (PostgreSQL) | 5432 (internal) | |
 
 ## API
@@ -28,6 +64,8 @@ Without `ml/models/model.pt` the ML service runs in **mock mode** (random predic
 | POST | /api/auth/login | get JWT |
 | GET | /api/auth/me | current user |
 | POST | /api/predict | image -> top 3 species, plus `prediction_id`, `image_path` and `uncertain` (top score < 0.6) |
+| GET | /api/places/search | find places by name |
+| GET | /api/places/reverse | find the nearest address to coordinates |
 | GET | /api/predictions | your past predictions, newest first (`saved=true/false`, `limit`, `offset`) |
 | GET | /api/predictions/{id} | one past prediction with its top 3 |
 | GET | /api/sightings | list with filters (see below); total count in `X-Total-Count` header |
@@ -42,7 +80,7 @@ Without `ml/models/model.pt` the ML service runs in **mock mode** (random predic
 
 Sightings are private: every sightings endpoint only sees the logged-in user's rows.
 
-**List filters** (`GET /api/sightings`, all optional): `species`, `q` (text in species/notes),
+**List filters** (`GET /api/sightings`, all optional): `species`, `q` (text in species/place/notes),
 `min_confidence`, `max_confidence`, `date_from`, `date_to` (`YYYY-MM-DD`, inclusive),
 `has_location` (`true`/`false`), `sort` (`newest`|`oldest`|`confidence`|`species`),
 `limit` (1-1000; leave out to get all), `offset`.
@@ -57,8 +95,7 @@ cd backend
 pip install -r requirements-dev.txt
 pytest
 ```
-If you ran an older version before, reset the database once so new tables/columns are created:
-`docker compose down -v`.
+The backend adds the optional place-name column at startup and preserves existing sightings.
 
 ML contract: `POST /predict` (image) returns `{"predictions":[{"species","confidence"}, ...]}`.
 Model file: `ml/models/model.pt` = MobileNetV2 `state_dict` (classifier[1] = Linear(1280, N)), plus `ml/models/labels.json` (list of class names).

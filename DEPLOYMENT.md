@@ -3,12 +3,11 @@
 ## Requirements
 - Docker Desktop (Windows/Mac) or Docker Engine + Compose plugin (Linux), running
 - About 4 GB free disk space (the ML image contains PyTorch)
-- Free ports: 8080, 8000, 8001
+- Free local ports: 8180 and 8181
 
 ## Install and run
 ```bash
-git clone https://github.com/FatimaAlirezaie20/species-tracker.git
-cd species-tracker
+cd species-tracker-new-demo
 cp .env.example .env          # Windows PowerShell: copy .env.example .env
 docker compose up --build
 ```
@@ -16,9 +15,9 @@ Wait until the log says the services are healthy (the first build takes several 
 
 | What | URL |
 |---|---|
-| Web app | http://localhost:8080 |
-| API docs (Swagger) | http://localhost:8000/docs |
-| ML service health | http://localhost:8001/health |
+| Web app | http://localhost:8180 |
+| API docs (Swagger) | http://localhost:8181/docs |
+| System and ML health | http://localhost:8180/api/health |
 
 ## Configure
 Edit `.env` (never commit it):
@@ -33,7 +32,7 @@ If they are missing it runs in **mock mode** (random predictions).
 
 ## Architecture
 ```
-Browser -> frontend (nginx :8080) --/api--> backend (FastAPI :8000) --> db (PostgreSQL)
+Browser -> frontend (host :8180 → nginx :80) --/api--> backend (FastAPI :8000) --> db (PostgreSQL)
                                                   \--> ml (FastAPI + PyTorch :8001)
 ```
 Startup order (enforced by health checks): db and ml become healthy, then backend, then frontend.
@@ -66,8 +65,8 @@ images on every Pull Request.
 | Problem | Fix |
 |---|---|
 | `failed to resolve reference ... TLS handshake timeout` | Docker cannot reach Docker Hub. Turn on a system-wide VPN, set Docker Desktop > Settings > Resources > Proxies, or use a phone hotspot, then run again. |
-| `port is already allocated` | Another program uses 8080, 8000 or 8001. Close it or change the left number in `ports:` of `docker-compose.yml`. |
-| Backend keeps restarting after an update | The database tables changed. Reset once: `docker compose down -v`, then `docker compose up --build`. |
+| `port is already allocated` | Check what is using local port 8180 or 8181. Change the host port in `docker-compose.yml` if needed. |
+| Backend keeps restarting after an update | Check `docker compose logs backend` for the cause. The place-name column is added automatically on startup. |
 | Cannot save uploaded images (permission denied) | Old volume owned by root. Reset once with `docker compose down -v`. |
 | App shows "Mock model: results are random" | `ml/models/model.pt` or `labels.json` is missing. Pull the latest `main` or copy the files from the ML member. |
 | `ml` is unhealthy / takes long | PyTorch needs 30 to 60 seconds to start. Check `docker compose logs ml`. |
