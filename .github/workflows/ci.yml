@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install and run backend tests
+        working-directory: backend
+        run: |
+          if [ -f requirements-dev.txt ] && [ -d tests ]; then
+            pip install -r requirements-dev.txt
+            pytest
+          else
+            echo "No backend tests yet, skipping."
+          fi
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the compose file and build the light images
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose build backend frontend

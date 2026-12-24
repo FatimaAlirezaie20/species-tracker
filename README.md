@@ -4,20 +4,56 @@ Upload an animal photo, an ML model (MobileNetV2, Animals-10) identifies the spe
 
 **Stack:** HTML/Bootstrap/Leaflet frontend, FastAPI backend, PostgreSQL, PyTorch ML service, Docker Compose.
 
-## Run
+## Run on Windows
+
+Extract this ZIP into a new folder and open the folder containing
+`docker-compose.yml` in VS Code. Start Docker Desktop, then use PowerShell:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d --build --wait
+docker compose exec backend python -m scripts.seed_demo
+```
+
+Choose a demo password when asked. Open http://localhost:8180 and sign in
+as `demo`. This package uses a separate Docker project and database.
+
+## Run on Linux or macOS
 ```bash
 cp .env.example .env      # Windows: copy .env.example .env
 docker compose up --build
 ```
-Open http://localhost:8080 (API docs: http://localhost:8000/docs).
+Open http://localhost:8180 (API docs: http://localhost:8181/docs).
 Without `ml/models/model.pt` the ML service runs in **mock mode** (random predictions).
+
+## Classroom demo
+
+1. Start the app using the Run commands above.
+2. Open a second terminal in the project folder and run:
+   ```bash
+   docker compose exec backend python -m scripts.seed_demo
+   ```
+3. Choose a password when prompted. Open http://localhost:8180 and log in as
+   `demo` with that password. The account starts with four sample sightings.
+   Run the command again with the same password to restore any deleted samples.
+   The records are illustrative and use example locations and confidence scores.
+4. Choose a sample photo and click **Identify**. Check its species card, then
+   search for **Kabul** and choose a result. To try automatic address lookup,
+   click another point on the map. Click **Save sighting** and check the place
+   in **My sightings**, on the map, or in the CSV.
+
+The map tiles and general place and address lookup use internet services. Five
+demo cities are included for offline search. Nearby clicks can fall back to a
+city name when the service is unavailable. The place name is editable. Live searches
+use the [Photon demo server](https://github.com/komoot/photon#demo-server) for
+occasional use. Set `PHOTON_URL` in `.env` to use your own Photon server.
 
 ## Services
 | Service | Port | Folder |
 |---|---|---|
-| frontend (nginx) | 8080 | frontend/ |
-| backend (FastAPI) | 8000 | backend/ |
-| ml (FastAPI + PyTorch) | 8001 | ml/ |
+| frontend (nginx) | 8180 (local) | frontend/ |
+| backend (FastAPI) | 8181 (local) | backend/ |
+| ml (FastAPI + PyTorch) | 8001 (internal) | ml/ |
 | db (PostgreSQL) | 5432 (internal) | |
 
 ## API
@@ -83,3 +119,5 @@ Model file: `ml/models/model.pt` = MobileNetV2 `state_dict` (classifier[1] = Lin
 | 4 | DevOps | feature/devops |
 
 Work on your own branch, open a Pull Request, and get a review before merging into `main`.
+
+Full deployment guide: see DEPLOYMENT.md
