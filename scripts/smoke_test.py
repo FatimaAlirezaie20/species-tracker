@@ -3,8 +3,8 @@
 Uses only the Python standard library, so it runs on any computer with Python 3.
 
     docker compose up --build            # in another terminal
-    python scripts/smoke_test.py         # tests http://localhost:8080/api
-    python scripts/smoke_test.py --image my_dog.jpg --url http://localhost:8000/api
+    python scripts/smoke_test.py         # tests http://localhost:8180/api
+    python scripts/smoke_test.py --image my_dog.jpg --url http://localhost:8181/api
 
 It registers a new user, logs in, uploads an image, saves / edits / lists / deletes
 a sighting, checks stats and checks that another user cannot touch the data.
@@ -67,7 +67,7 @@ def call(base, method, path, token=None, json_body=None, form=None, file=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default="http://localhost:8080/api", help="API base URL")
+    ap.add_argument("--url", default="http://localhost:8180/api", help="API base URL")
     ap.add_argument("--image", help="image file to upload (default: a 1x1 PNG)")
     a = ap.parse_args()
     base = a.url.rstrip("/")
